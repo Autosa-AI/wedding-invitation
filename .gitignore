@@ -43,3 +43,7 @@ next-env.d.ts
 # RSVP replies (guest data)
 /data
 /mosque-photos
+
+# original media (the site uses the cleaned copies in src/assets)
+*.mp4
+*.mov

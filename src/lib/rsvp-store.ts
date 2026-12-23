@@ -2,6 +2,7 @@ import "server-only";
 import { randomUUID, timingSafeEqual } from "node:crypto";
 import { promises as fs } from "node:fs";
 import path from "node:path";
+import { Redis } from "@upstash/redis";
 
 export type Rsvp = {
   id: string;
@@ -19,44 +20,82 @@ export type Rsvp = {
 export type RsvpInput = Omit<Rsvp, "id" | "createdAt" | "updatedAt">;
 
 /**
- * Replies are kept in data/rsvps.json. That works on any server with a disk
- * (a VPS, Railway, Render, Docker). Serverless hosts such as Vercel do not
- * keep files, so swap these two functions for a database there.
+ * Where replies are kept:
+ *   - Online (Vercel), in Upstash Redis: used whenever its settings are present
+ *     (UPSTASH_REDIS_REST_URL / _TOKEN, or KV_REST_API_URL / _TOKEN as Vercel names them).
+ *   - Otherwise in data/rsvps.json, for running on your own computer or a server with a disk.
  */
-const FILE = path.join(process.cwd(), "data", "rsvps.json");
+type Store = {
+  get(id: string): Promise<Rsvp | undefined>;
+  put(record: Rsvp): Promise<void>;
+  all(): Promise<Rsvp[]>;
+};
 
-async function readAll(): Promise<Rsvp[]> {
-  try {
-    return JSON.parse(await fs.readFile(FILE, "utf8")) as Rsvp[];
-  } catch (err) {
-    if ((err as NodeJS.ErrnoException).code === "ENOENT") return [];
-    throw err;
+const useRedis = Boolean(
+  (process.env.UPSTASH_REDIS_REST_URL || process.env.KV_REST_API_URL) &&
+    (process.env.UPSTASH_REDIS_REST_TOKEN || process.env.KV_REST_API_TOKEN),
+);
+
+/** One Redis hash: field = reply id, value = the reply as JSON. */
+function redisStore(): Store {
+  const KEY = "wedding:rsvps";
+  const redis = Redis.fromEnv();
+  const parse = (v: unknown) => (typeof v === "string" ? (JSON.parse(v) as Rsvp) : (v as Rsvp));
+  return {
+    async get(id) {
+      const v = await redis.hget(KEY, id);
+      return v == null ? undefined : parse(v);
+    },
+    async put(record) {
+      await redis.hset(KEY, { [record.id]: JSON.stringify(record) });
+    },
+    async all() {
+      const map = await redis.hgetall<Record<string, unknown>>(KEY);
+      return map ? Object.values(map).map(parse) : [];
+    },
+  };
+}
+
+function fileStore(): Store {
+  const FILE = path.join(process.cwd(), "data", "rsvps.json");
+  async function readAll(): Promise<Rsvp[]> {
+    try {
+      return JSON.parse(await fs.readFile(FILE, "utf8")) as Rsvp[];
+    } catch (err) {
+      if ((err as NodeJS.ErrnoException).code === "ENOENT") return [];
+      throw err;
+    }
   }
+  return {
+    async get(id) {
+      return (await readAll()).find((r) => r.id === id);
+    },
+    async put(record) {
+      const list = (await readAll()).filter((r) => r.id !== record.id);
+      list.push(record);
+      await fs.mkdir(path.dirname(FILE), { recursive: true });
+      const tmp = `${FILE}.${process.pid}.tmp`;
+      await fs.writeFile(tmp, JSON.stringify(list, null, 2));
+      await fs.rename(tmp, FILE);
+    },
+    all: readAll,
+  };
 }
 
-async function writeAll(list: Rsvp[]) {
-  await fs.mkdir(path.dirname(FILE), { recursive: true });
-  const tmp = `${FILE}.${process.pid}.tmp`;
-  await fs.writeFile(tmp, JSON.stringify(list, null, 2));
-  await fs.rename(tmp, FILE);
-}
+const store: Store = useRedis ? redisStore() : fileStore();
 
-// Writes run one after another so two guests replying at once never overwrite each other.
+// Writes run one after another so two guests replying at once never overwrite each other
+// (Redis keeps each reply under its own field, so it is safe there as well).
 let queue: Promise<unknown> = Promise.resolve();
 
 export function saveRsvp(input: RsvpInput, id?: string): Promise<Rsvp> {
   const run = queue.then(async () => {
-    const list = await readAll();
     const now = new Date().toISOString();
-    const existing = id ? list.find((r) => r.id === id) : undefined;
-    if (existing) {
-      Object.assign(existing, input, { updatedAt: now });
-      await writeAll(list);
-      return existing;
-    }
-    const record: Rsvp = { ...input, id: randomUUID(), createdAt: now, updatedAt: now };
-    list.push(record);
-    await writeAll(list);
+    const existing = id ? await store.get(id) : undefined;
+    const record: Rsvp = existing
+      ? { ...existing, ...input, updatedAt: now }
+      : { ...input, id: randomUUID(), createdAt: now, updatedAt: now };
+    await store.put(record);
     return record;
   });
   queue = run.catch(() => undefined);
@@ -64,9 +103,12 @@ export function saveRsvp(input: RsvpInput, id?: string): Promise<Rsvp> {
 }
 
 export async function listRsvps(): Promise<Rsvp[]> {
-  const list = await readAll();
+  const list = await store.all();
   return list.sort((a, b) => b.updatedAt.localeCompare(a.updatedAt));
 }
+
+/** Which storage is in use, for the dashboard. */
+export const storageName = useRedis ? "Upstash Redis" : "data/rsvps.json";
 
 export function toCsv(list: Rsvp[]) {
   const cols: (keyof Rsvp)[] = ["name", "email", "attending", "guests", "dietary", "message", "lang", "updatedAt"];

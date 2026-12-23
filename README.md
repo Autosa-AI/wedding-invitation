@@ -58,8 +58,11 @@ SMTP_PASS=xxxx xxxx xxxx xxxx
 
 If these are empty, replies are still saved and shown on the dashboard. The dashboard says whether emails are on.
 
-## Hosting
+## Hosting (Vercel)
 
-Replies are saved to `data/rsvps.json`, so the site needs a host with a persistent disk: Railway, Render (with a disk), Fly.io or any VPS. Set `DASHBOARD_KEY`, `RSVP_NOTIFY_EMAIL`, `SMTP_USER` and `SMTP_PASS` in the host's environment variables.
+1. Import the GitHub repo at vercel.com/new (framework: Next.js, no settings to change).
+2. In the project, open **Storage → Create Database → Upstash for Redis** (free plan) and connect it to the project. It adds `KV_REST_API_URL` and `KV_REST_API_TOKEN`; replies are then saved there.
+3. In **Settings → Environment Variables** add `DASHBOARD_KEY`, `RSVP_NOTIFY_EMAIL`, `SMTP_USER` and `SMTP_PASS` (same values as `.env.local`).
+4. Redeploy. Every push to `main` deploys again automatically.
 
-On Vercel or Netlify the files are not kept between requests. There, replace the two storage functions in `src/lib/rsvp-store.ts` (`saveRsvp`, `listRsvps`) with a database such as Supabase, Neon or Upstash.
+The dashboard says where replies are saved. Without the Redis settings (e.g. on your own computer) they go to `data/rsvps.json`, which also works on any host with a persistent disk.

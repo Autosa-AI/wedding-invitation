@@ -3,7 +3,7 @@ import { Suspense } from "react";
 import { LinkMaker } from "@/components/LinkMaker";
 import { wedding } from "@/config/wedding";
 import { emailConfigured } from "@/lib/notify";
-import { checkKey, listRsvps } from "@/lib/rsvp-store";
+import { checkKey, listRsvps, storageName } from "@/lib/rsvp-store";
 
 export const metadata: Metadata = {
   title: "RSVP Dashboard",
@@ -80,7 +80,8 @@ async function Dashboard({ searchParams }: { searchParams: PageProps<"/dashboard
             Email notifications are off. Set <code className="font-mono">SMTP_USER</code> and{" "}
             <code className="font-mono">SMTP_PASS</code> in <code className="font-mono">.env.local</code> to receive each reply by email.
           </>
-        )}
+        )}{" "}
+        Replies are saved in {storageName}.
       </p>
 
       <div className="mt-10 flex flex-wrap items-center justify-between gap-4">
