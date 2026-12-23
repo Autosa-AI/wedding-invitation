@@ -1,36 +1,65 @@
-This is a [Next.js](https://nextjs.org) project bootstrapped with [`create-next-app`](https://nextjs.org/docs/app/api-reference/cli/create-next-app).
+# Osama & Tasneem · Nikah invitation
 
-## Getting Started
+A digital invitation website: an envelope with a wax seal that opens on tap, then the invitation in Arabic (with an English switch), a Quranic verse, a countdown, the mosque with photos and a map, the programme, questions & answers, and an RSVP form whose replies go to a private dashboard.
 
-First, run the development server:
+Built with Next.js 16, React 19, Tailwind CSS 4 and Framer Motion.
+
+## Run it
 
 ```bash
-npm run dev
-# or
-yarn dev
-# or
-pnpm dev
-# or
-bun dev
+npm install
+npm run dev        # http://localhost:3000
 ```
 
-Open [http://localhost:3000](http://localhost:3000) with your browser to see the result.
+Production: `npm run build && npm run start`.
 
-You can start editing the page by modifying `app/page.tsx`. The page auto-updates as you edit the file.
+## Change the content
 
-This project uses [`next/font`](https://nextjs.org/docs/app/building-your-application/optimizing/fonts) to automatically optimize and load [Geist](https://vercel.com/font), a new font family for Vercel.
+Everything lives in **`src/config/wedding.ts`**: names, date, Hijri date, venue, photos, programme, FAQ, RSVP deadline, palette and default language. Every text has an `ar` and an `en` version. An empty list hides its section (for example `story: []`).
 
-## Learn More
+Interface wording (buttons, labels) is in `src/config/i18n.ts`.
 
-To learn more about Next.js, take a look at the following resources:
+Mosque photos are in `src/assets/mosque/`. They were resized and their metadata (including any location data) was removed. To change them, replace the files and update the `photos` list in the config.
 
-- [Next.js Documentation](https://nextjs.org/docs) - learn about Next.js features and API.
-- [Learn Next.js](https://nextjs.org/learn) - an interactive Next.js tutorial.
+Optional sound: put an mp3 you have the rights to in `public/`, then set `music: "/your-file.mp3"`. A play/pause button appears once the envelope opens.
 
-You can check out [the Next.js GitHub repository](https://github.com/vercel/next.js) - your feedback and contributions are welcome!
+## Personal guest links
 
-## Deploy on Vercel
+Add the guest's name to the link, and the envelope greets them by name and fills it in on the RSVP form:
 
-The easiest way to deploy your Next.js app is to use the [Vercel Platform](https://vercel.com/new?utm_medium=default-template&filter=next.js&utm_source=create-next-app&utm_campaign=create-next-app-readme) from the creators of Next.js.
+```
+https://your-site.com/?to=أحمد%20ومريم
+https://your-site.com/?to=Sarah&lang=en      (opens in English)
+```
 
-Check out our [Next.js deployment documentation](https://nextjs.org/docs/app/building-your-application/deploying) for more details.
+The dashboard has a link maker that builds and copies these for you.
+
+## RSVP dashboard
+
+`/dashboard` shows the replies, the total headcount and a CSV download. It is protected by the key in `.env.local`:
+
+```
+DASHBOARD_KEY=your-secret-key
+```
+
+Open `/dashboard?key=your-secret-key`, or enter the key on the page.
+
+## RSVP emails
+
+Every reply (and every changed reply) is emailed to the address in `RSVP_NOTIFY_EMAIL`. It is sent through Gmail, so fill in `.env.local`:
+
+```
+RSVP_NOTIFY_EMAIL=o.osamaalaa678@gmail.com
+SMTP_USER=the-gmail-that-sends@gmail.com
+SMTP_PASS=xxxx xxxx xxxx xxxx
+```
+
+`SMTP_PASS` is a Gmail **App Password**, not your normal password: turn on 2-Step Verification in your Google Account, then open Security → App passwords and create one. The sender can be the same Gmail as the recipient.
+
+If these are empty, replies are still saved and shown on the dashboard. The dashboard says whether emails are on.
+
+## Hosting
+
+Replies are saved to `data/rsvps.json`, so the site needs a host with a persistent disk: Railway, Render (with a disk), Fly.io or any VPS. Set `DASHBOARD_KEY`, `RSVP_NOTIFY_EMAIL`, `SMTP_USER` and `SMTP_PASS` in the host's environment variables.
+
+On Vercel or Netlify the files are not kept between requests. There, replace the two storage functions in `src/lib/rsvp-store.ts` (`saveRsvp`, `listRsvps`) with a database such as Supabase, Neon or Upstash.
