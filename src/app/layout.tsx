@@ -2,6 +2,7 @@ import type { Metadata, Viewport } from "next";
 import { Amiri, Aref_Ruqaa, Cinzel, Jost, Tajawal } from "next/font/google";
 import localFont from "next/font/local";
 import { wedding } from "@/config/wedding";
+import { formatDate } from "@/lib/format";
 import "./globals.css";
 
 const cinzel = Cinzel({ variable: "--font-cinzel", subsets: ["latin"], weight: ["400", "500", "600"] });
@@ -14,13 +15,34 @@ const tajawal = Tajawal({ variable: "--font-tajawal", subsets: ["arabic"], weigh
 
 const { partner1, partner2 } = wedding.couple;
 
+/** The live address, so link previews (WhatsApp, iMessage, Facebook…) can load the share image. */
+const siteUrl = process.env.VERCEL_PROJECT_PRODUCTION_URL
+  ? `https://${process.env.VERCEL_PROJECT_PRODUCTION_URL}`
+  : "http://localhost:3000";
+
+const shareTitle = `💌 ${partner1.en} and ${partner2.en} Wedding Invitation · دعوة عقد قران ${partner1.ar} و${partner2.ar}`;
+const shareText =
+  `${wedding.inviteLine.ar} · ` +
+  `${formatDate("ar", wedding.date, { weekday: "long", day: "numeric", month: "long", year: "numeric" })} ${wedding.timeLabel.ar} · ` +
+  `${wedding.venue.name.ar}، ${wedding.city.ar}. اضغطوا لفتح الظرف وتأكيد حضوركم ✨`;
+
 export const metadata: Metadata = {
+  metadataBase: new URL(siteUrl),
   title: `${partner1.en} and ${partner2.en} Wedding Invitation`,
-  description: `${partner1.ar} و ${partner2.ar} يتشرفان بدعوتكم · ${partner1.en} & ${partner2.en} · Nikah invitation`,
+  description: shareText,
   openGraph: {
-    title: `${partner1.en} and ${partner2.en} Wedding Invitation · ${partner1.ar} و ${partner2.ar}`,
-    description: "دعوة عقد قران · اضغط على الختم لفتح الدعوة",
+    title: shareTitle,
+    description: shareText,
+    url: "/",
+    siteName: `${partner1.en} & ${partner2.en}`,
+    locale: "ar_EG",
+    alternateLocale: ["en_GB"],
     type: "website",
+  },
+  twitter: {
+    card: "summary_large_image",
+    title: shareTitle,
+    description: shareText,
   },
 };
 
