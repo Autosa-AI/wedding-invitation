@@ -28,6 +28,7 @@ export type RsvpInput = Omit<Rsvp, "id" | "createdAt" | "updatedAt">;
 type Store = {
   get(id: string): Promise<Rsvp | undefined>;
   put(record: Rsvp): Promise<void>;
+  remove(id: string): Promise<boolean>;
   all(): Promise<Rsvp[]>;
 };
 
@@ -49,6 +50,9 @@ function redisStore(): Store {
     async put(record) {
       await redis.hset(KEY, { [record.id]: JSON.stringify(record) });
     },
+    async remove(id) {
+      return (await redis.hdel(KEY, id)) > 0;
+    },
     async all() {
       const map = await redis.hgetall<Record<string, unknown>>(KEY);
       return map ? Object.values(map).map(parse) : [];
@@ -66,6 +70,12 @@ function fileStore(): Store {
       throw err;
     }
   }
+  async function writeAll(list: Rsvp[]) {
+    await fs.mkdir(path.dirname(FILE), { recursive: true });
+    const tmp = `${FILE}.${process.pid}.tmp`;
+    await fs.writeFile(tmp, JSON.stringify(list, null, 2));
+    await fs.rename(tmp, FILE);
+  }
   return {
     async get(id) {
       return (await readAll()).find((r) => r.id === id);
@@ -73,10 +83,14 @@ function fileStore(): Store {
     async put(record) {
       const list = (await readAll()).filter((r) => r.id !== record.id);
       list.push(record);
-      await fs.mkdir(path.dirname(FILE), { recursive: true });
-      const tmp = `${FILE}.${process.pid}.tmp`;
-      await fs.writeFile(tmp, JSON.stringify(list, null, 2));
-      await fs.rename(tmp, FILE);
+      await writeAll(list);
+    },
+    async remove(id) {
+      const list = await readAll();
+      const rest = list.filter((r) => r.id !== id);
+      if (rest.length === list.length) return false;
+      await writeAll(rest);
+      return true;
     },
     all: readAll,
   };
@@ -98,6 +112,13 @@ export function saveRsvp(input: RsvpInput, id?: string): Promise<Rsvp> {
     await store.put(record);
     return record;
   });
+  queue = run.catch(() => undefined);
+  return run;
+}
+
+/** Removes a reply (from the dashboard). Resolves to false if there was no such reply. */
+export function deleteRsvp(id: string): Promise<boolean> {
+  const run = queue.then(() => store.remove(id));
   queue = run.catch(() => undefined);
   return run;
 }

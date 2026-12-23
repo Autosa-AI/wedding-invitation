@@ -2,7 +2,7 @@ import { isLang } from "@/config/i18n";
 import { wedding } from "@/config/wedding";
 import { after } from "next/server";
 import { notifyRsvp } from "@/lib/notify";
-import { checkKey, listRsvps, saveRsvp, toCsv } from "@/lib/rsvp-store";
+import { checkKey, deleteRsvp, listRsvps, saveRsvp, toCsv } from "@/lib/rsvp-store";
 
 const text = (v: unknown, max: number) => (typeof v === "string" ? v.trim().slice(0, max) : "");
 
@@ -63,4 +63,17 @@ export async function GET(request: Request) {
     });
   }
   return Response.json(list);
+}
+
+/** The couple deletes a reply from the dashboard. The key comes in a header so it is not written to request logs. */
+export async function DELETE(request: Request) {
+  if (!checkKey(request.headers.get("x-dashboard-key"))) {
+    return Response.json({ error: "Unauthorized" }, { status: 401 });
+  }
+  const id = new URL(request.url).searchParams.get("id") ?? "";
+  if (!/^[0-9a-f-]{36}$/.test(id)) {
+    return Response.json({ error: "Missing reply id" }, { status: 400 });
+  }
+  const deleted = await deleteRsvp(id);
+  return Response.json({ deleted }, { status: deleted ? 200 : 404 });
 }

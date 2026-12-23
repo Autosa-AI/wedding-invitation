@@ -1,5 +1,6 @@
 import type { Metadata } from "next";
 import { Suspense } from "react";
+import { DeleteReply } from "@/components/DeleteReply";
 import { LinkMaker } from "@/components/LinkMaker";
 import { wedding } from "@/config/wedding";
 import { emailConfigured } from "@/lib/notify";
@@ -12,7 +13,7 @@ export const metadata: Metadata = {
 
 export default function Page(props: PageProps<"/dashboard">) {
   return (
-    <main className="mx-auto max-w-5xl px-5 py-12">
+    <main dir="ltr" lang="en" className="mx-auto max-w-5xl px-5 py-12">
       <h1 className="font-display text-3xl text-ink">
         {wedding.couple.partner1.en} &amp; {wedding.couple.partner2.en}
       </h1>
@@ -95,11 +96,11 @@ async function Dashboard({ searchParams }: { searchParams: PageProps<"/dashboard
       </div>
 
       <div className="mt-4 overflow-x-auto border border-line">
-        <table className="w-full min-w-[720px] text-start text-sm">
+        <table className="w-full min-w-[800px] text-start text-sm">
           <thead className="bg-band text-[10px] uppercase tracking-[0.2em] text-muted">
             <tr>
-              {["Name", "Reply", "Guests", "Email", "Dietary", "Message", "Updated"].map((h) => (
-                <th key={h} className="px-4 py-3 text-start font-normal">
+              {["Name", "Reply", "Guests", "Email", "Dietary", "Message", "Updated", ""].map((h, i) => (
+                <th key={i} className="px-4 py-3 text-start font-normal">
                   {h}
                 </th>
               ))}
@@ -108,7 +109,7 @@ async function Dashboard({ searchParams }: { searchParams: PageProps<"/dashboard
           <tbody className="divide-y divide-line">
             {list.length === 0 && (
               <tr>
-                <td colSpan={7} className="px-4 py-8 text-center text-muted">
+                <td colSpan={8} className="px-4 py-8 text-center text-muted">
                   No replies yet.
                 </td>
               </tr>
@@ -124,6 +125,9 @@ async function Dashboard({ searchParams }: { searchParams: PageProps<"/dashboard
                 <td className="px-4 py-3">{r.dietary || "–"}</td>
                 <td className="max-w-64 px-4 py-3 whitespace-pre-wrap">{r.message || "–"}</td>
                 <td className="px-4 py-3 whitespace-nowrap text-muted">{new Date(r.updatedAt).toLocaleString("en-GB")}</td>
+                <td className="px-4 py-3 text-end">
+                  <DeleteReply id={r.id} name={r.name} dashboardKey={key!} />
+                </td>
               </tr>
             ))}
           </tbody>
