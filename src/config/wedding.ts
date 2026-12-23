@@ -139,6 +139,8 @@ export const wedding = {
     /** Max people per reply, including the guest */
     maxGuests: 6,
     askDietary: false,
+    /** Show an (optional) email field in the reply form */
+    askEmail: false,
   },
 
   /**

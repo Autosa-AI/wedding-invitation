@@ -6,7 +6,7 @@ import { useBrowserValue } from "@/lib/browser";
 import type { Lang, UI } from "@/config/i18n";
 import { wedding } from "@/config/wedding";
 import { formatDate, formatNumber } from "@/lib/format";
-import { CornerFlowers } from "./Ornaments";
+import { CornerFlowers, Flower } from "./Ornaments";
 import { Heading, Reveal, Section } from "./Section";
 
 type Reply = {
@@ -72,6 +72,8 @@ export function RsvpForm({ lang, t, guest }: { lang: Lang; t: UI; guest: string 
 
   const deadline = formatDate(lang, `${wedding.rsvp.deadline}T12:00:00Z`, { month: "long", day: "numeric", year: "numeric" });
   const attending = reply.attending === "yes";
+  const { partner1, partner2 } = wedding.couple;
+  const coupleNames = lang === "ar" ? `${partner1.ar} و${partner2.ar}` : `${partner1.en} & ${partner2.en}`;
 
   return (
     <Section id="rsvp">
@@ -114,10 +116,12 @@ export function RsvpForm({ lang, t, guest }: { lang: Lang; t: UI; guest: string 
                 <label className={label} htmlFor="rsvp-name">{t.name}</label>
                 <input id="rsvp-name" required maxLength={80} className={field} placeholder={t.namePlaceholder} value={reply.name} onChange={(e) => set("name", e.target.value)} autoComplete="name" />
               </div>
-              <div>
-                <label className={label} htmlFor="rsvp-email">{t.email}</label>
-                <input id="rsvp-email" type="email" maxLength={120} className={field} placeholder={t.emailPlaceholder} value={reply.email} onChange={(e) => set("email", e.target.value)} autoComplete="email" dir="ltr" />
-              </div>
+              {wedding.rsvp.askEmail && (
+                <div>
+                  <label className={label} htmlFor="rsvp-email">{t.email}</label>
+                  <input id="rsvp-email" type="email" maxLength={120} className={field} placeholder={t.emailPlaceholder} value={reply.email} onChange={(e) => set("email", e.target.value)} autoComplete="email" dir="ltr" />
+                </div>
+              )}
 
               <fieldset>
                 <legend className={label}>{t.attending}</legend>
@@ -161,9 +165,33 @@ export function RsvpForm({ lang, t, guest }: { lang: Lang; t: UI; guest: string 
                 )}
               </AnimatePresence>
 
-              <div>
-                <label className={label} htmlFor="rsvp-msg">{t.message}</label>
-                <textarea id="rsvp-msg" rows={3} maxLength={600} className={`${field} resize-y`} placeholder={t.messagePlaceholder} value={reply.message} onChange={(e) => set("message", e.target.value)} />
+              <div className="relative border border-line bg-accent/[0.05] px-4 pb-6 pt-7 text-center md:px-7">
+                <Flower className="size-3.5" />
+                <h3 className="mt-3 font-display text-[19px] leading-snug text-ink rtl:text-[22px]">
+                  <label htmlFor="rsvp-msg">
+                    {t.messageTitle}{" "}
+                    <span className="whitespace-nowrap font-names text-accent rtl:font-display rtl:font-bold">
+                      {coupleNames}
+                    </span>
+                  </label>
+                </h3>
+                <p id="rsvp-msg-note" className="mt-4 inline-flex items-center gap-2 rounded-2xl border border-accent/30 bg-bg/70 px-3.5 py-1.5 text-[12px] leading-relaxed text-accent rtl:text-[14px]">
+                  <svg viewBox="0 0 24 24" className="size-3.5 shrink-0 fill-current" aria-hidden>
+                    <path d="M12 21s-7.5-4.6-9.6-9.2C.9 8.4 3 4.5 6.7 4.5c2.2 0 3.9 1.2 5.3 3 1.4-1.8 3.1-3 5.3-3 3.7 0 5.8 3.9 4.3 7.3C19.5 16.4 12 21 12 21Z" />
+                  </svg>
+                  {t.messageNote}
+                </p>
+                <textarea
+                  id="rsvp-msg"
+                  rows={4}
+                  maxLength={600}
+                  aria-describedby="rsvp-msg-note"
+                  className="mt-5 block w-full resize-y border border-line bg-bg/80 px-4 py-3 text-start text-[15px] leading-relaxed text-ink placeholder:text-muted/70 focus:border-accent focus:outline-none focus:ring-0"
+                  placeholder={t.messagePlaceholder}
+                  value={reply.message}
+                  onChange={(e) => set("message", e.target.value)}
+                />
+                <p className="mt-2 text-start text-[10px] uppercase tracking-[0.2em] text-muted rtl:text-xs">{t.optional}</p>
               </div>
 
               <button
