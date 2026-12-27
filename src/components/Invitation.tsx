@@ -1,7 +1,7 @@
 "use client";
 
 import { useEffect, useRef, useState } from "react";
-import { useBrowserValue } from "@/lib/browser";
+import { useBrowserValue, usePauseOffscreen } from "@/lib/browser";
 import { isLang, ui, type Lang } from "@/config/i18n";
 import { wedding } from "@/config/wedding";
 import { LanguagePicker, MusicButton } from "./Controls";
@@ -36,6 +36,8 @@ export function Invitation() {
   const [playing, setPlaying] = useState(false);
   const [hasMusic, setHasMusic] = useState(Boolean(wedding.music));
   const audio = useRef<HTMLAudioElement>(null);
+
+  usePauseOffscreen("main > *, footer");
 
   const t = ui[lang];
   const dir = lang === "ar" ? "rtl" : "ltr";

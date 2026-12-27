@@ -81,46 +81,40 @@ export function Divider({ className = "" }: SvgProps) {
 /* ------------------------------------------------------------------ */
 /* Islamic floral pattern (Iznik-style rosettes, buds and vines)       */
 /* ------------------------------------------------------------------ */
+const circle = (x: number, y: number, r: number) => `M${x - r} ${y}a${r} ${r} 0 1 0 ${2 * r} 0a${r} ${r} 0 1 0 ${-2 * r} 0Z`;
+const TILE_CORNERS = [[0, 0], [80, 0], [0, 80], [80, 80]];
+const TILE_BUDS = [[40, 0], [40, 80], [0, 40], [80, 40]];
+/** Everything in the tile except the vines, as one path. */
+const TILE_FLOWERS = [
+  // central rosette
+  petals(40, 40, 15, 8, { inner: 3.6, w: 0.4, round: 0.8 }),
+  circle(40, 40, 2.4),
+  // blossoms that meet on the corners when tiled
+  ...TILE_CORNERS.map(([x, y]) => petals(x, y, 9, 6, { inner: 2.2, w: 0.5, round: 0.85, rot: -60 }) + circle(x, y, 1.6)),
+  // small buds on the edges
+  ...TILE_BUDS.map(([x, y]) => petals(x, y, 4.6, 4, { inner: 0.8, w: 0.5, rot: -45 })),
+].join("");
+/** A curling vine with leaves, from the centre towards one corner. */
+const TILE_VINE = `M51.5 51.5C60 49 61 66 70.5 70.5${leaf(58.5, 56, 8, -35)}${leaf(62, 63, 8, 115)}`;
+const TILE_TURNS = [0, 90, 180, 270];
+
 function FloralTile() {
-  const corners: [number, number][] = [
-    [0, 0],
-    [80, 0],
-    [0, 80],
-    [80, 80],
-  ];
-  const buds: [number, number][] = [
-    [40, 0],
-    [40, 80],
-    [0, 40],
-    [80, 40],
-  ];
   return (
     <>
-      {/* central rosette */}
-      <path d={petals(40, 40, 15, 8, { inner: 3.6, w: 0.4, round: 0.8 })} />
-      <circle cx="40" cy="40" r="2.4" />
-      {/* blossoms that meet on the corners when tiled */}
-      {corners.map(([x, y]) => (
-        <g key={`c${x}-${y}`}>
-          <path d={petals(x, y, 9, 6, { inner: 2.2, w: 0.5, round: 0.85, rot: -60 })} />
-          <circle cx={x} cy={y} r="1.6" />
-        </g>
-      ))}
-      {/* small buds on the edges */}
-      {buds.map(([x, y]) => (
-        <path key={`b${x}-${y}`} d={petals(x, y, 4.6, 4, { inner: 0.8, w: 0.5, rot: -45 })} />
-      ))}
-      {/* curling vines with leaves from the centre towards each corner */}
-      {[0, 90, 180, 270].map((deg) => (
-        <g key={deg} transform={`rotate(${deg} 40 40)`}>
-          <path d="M51.5 51.5C60 49 61 66 70.5 70.5" />
-          <path d={leaf(58.5, 56, 8, -35)} />
-          <path d={leaf(62, 63, 8, 115)} />
-        </g>
+      <path d={TILE_FLOWERS} />
+      {TILE_TURNS.map((deg) => (
+        <path key={deg} d={TILE_VINE} transform={`rotate(${deg} 40 40)`} />
       ))}
     </>
   );
 }
+
+/** The same tile as a CSS image, to use as a mask. */
+const TILE_MASK = `url("data:image/svg+xml,${encodeURIComponent(
+  `<svg xmlns="http://www.w3.org/2000/svg" width="80" height="80" viewBox="0 0 80 80"><g fill="none" stroke="#000" stroke-width=".75" stroke-linejoin="round" stroke-linecap="round"><path d="${TILE_FLOWERS}"/>${TILE_TURNS.map(
+    (deg) => `<path d="${TILE_VINE}" transform="rotate(${deg} 40 40)"/>`,
+  ).join("")}</g></svg>`,
+).replace(/[()']/g, (c) => `%${c.charCodeAt(0).toString(16)}`)}")`;
 
 /**
  * Tiling floral pattern. Colour comes from `currentColor`.
@@ -206,7 +200,12 @@ export function HangingBlooms({ className, tone = "ivory" }: SvgProps & { tone?:
     </g>
   );
   return (
-    <svg viewBox="0 0 60 160" className={`overflow-visible ${className ?? ""}`} aria-hidden>
+    <div className={`relative ${className ?? ""}`} aria-hidden>
+    <div
+      className="flicker absolute left-[-6.7%] top-[18.75%] h-[65%] w-[113.4%]"
+      style={{ background: "radial-gradient(closest-side, rgb(255 255 255 / 0.75), rgb(255 255 255 / 0))" }}
+    />
+    <svg viewBox="0 0 60 160" className="relative block w-full overflow-visible">
       <defs>
         <linearGradient id={`bg-${id}`} x1="0" x2="1" y1="0" y2="1">
           <stop offset="0" stopColor="#ecd597" />
@@ -221,12 +220,7 @@ export function HangingBlooms({ className, tone = "ivory" }: SvgProps & { tone?:
           <stop offset="0" stopColor="#b7c4a4" />
           <stop offset="1" stopColor="#71866a" />
         </linearGradient>
-        <radialGradient id={`bglow-${id}`}>
-          <stop offset="0" stopColor="#ffffff" stopOpacity="0.75" />
-          <stop offset="1" stopColor="#ffffff" stopOpacity="0" />
-        </radialGradient>
       </defs>
-      <ellipse cx="30" cy="82" rx="34" ry="52" fill={`url(#bglow-${id})`} className="flicker" />
       <path d="M30 0C27 14 33 22 30 34C27 52 33 64 30 80C27 97 33 109 30 122C28.5 131 31.5 136 30 142" fill="none" stroke={gold} strokeWidth="0.9" />
       <g fill={`url(#bl-${id})`} stroke="#6b7f62" strokeWidth="0.35" strokeOpacity="0.6">
         <path d={leaf(30, 15, 10, 150)} />
@@ -243,6 +237,7 @@ export function HangingBlooms({ className, tone = "ivory" }: SvgProps & { tone?:
       <path d={leaf(30, 143, 6, 120, 0.35)} fill={`url(#bl-${id})`} />
       <path d={leaf(30, 143, 6, 60, 0.35)} fill={`url(#bl-${id})`} />
     </svg>
+    </div>
   );
 }
 
@@ -293,7 +288,8 @@ export function MosqueSkyline({ className }: SvgProps) {
     [92, 72],
   ];
   return (
-    <svg viewBox="0 0 400 178" className={className} aria-hidden>
+    <div className={`relative ${className ?? ""}`} aria-hidden>
+    <svg viewBox="0 0 400 178" className="block w-full">
       <defs>
         <radialGradient id={`mglow-${id}`}>
           <stop offset="0" stopColor="#e9c97f" stopOpacity="0.35" />
@@ -301,14 +297,6 @@ export function MosqueSkyline({ className }: SvgProps) {
         </radialGradient>
       </defs>
       <ellipse cx="200" cy="96" rx="170" ry="84" fill={`url(#mglow-${id})`} />
-      {sparkles.map(([x, y], i) => (
-        <path
-          key={`${x}-${y}`}
-          style={{ animationDelay: `${-i * 0.7}s` }}
-          d={petals(x, y, 3.6, 5, { inner: 0.6, w: 0.5, round: 0.85 })}
-          className="twinkle fill-accent"
-        />
-      ))}
       <g className="fill-bg stroke-accent" strokeWidth="1.1" strokeLinejoin="round">
         <Minaret x={56} />
         <Minaret x={344} />
@@ -333,6 +321,18 @@ export function MosqueSkyline({ className }: SvgProps) {
         <BlossomRow y={163} />
       </g>
     </svg>
+    {sparkles.map(([x, y], i) => (
+      <span
+        key={`${x}-${y}`}
+        className="twinkle absolute aspect-square w-[2%]"
+        style={{ left: `${r2(x / 4 - 1)}%`, top: `${r2(((y - 4) / 178) * 100)}%`, animationDelay: `${r2(-i * 0.7)}s` }}
+      >
+        <svg viewBox="-4 -4 8 8" className="block h-full w-full fill-accent">
+          <path d={petals(0, 0, 3.6, 5, { inner: 0.6, w: 0.5, round: 0.85 })} />
+        </svg>
+      </span>
+    ))}
+    </div>
   );
 }
 
@@ -533,13 +533,20 @@ const leafIn = {
   show: (i: number) => ({ scale: 1, opacity: 1, transition: { duration: 1.1, delay: i * 0.15, ease: soft } }),
 };
 
+const shadowIn = {
+  hidden: { opacity: 0 },
+  show: { opacity: 1, transition: { duration: 1.2, delay: 1 } },
+};
+/** Each corner starts at a different moment, so the sprays never move in step. */
+const CORNER_DELAY: Record<Corner, number> = { "top-start": 0, "top-end": -1.7, "bottom-start": -3.1, "bottom-end": -5.2 };
+
 /**
  * A five-petalled blossom drawn a little irregular, like a real flower: petals of
  * slightly different length and angle, a blush heart and fine stamens.
  */
 function Blossom({ x, y, R, seed, id, blush = false }: { x: number; y: number; R: number; seed: number; id: string; blush?: boolean }) {
   return (
-    <g className="breathe" style={{ animationDelay: `${-seed * 1.7}s` }}>
+    <g>
       <defs>
         <radialGradient id={`bl-${id}-${seed}`} gradientUnits="userSpaceOnUse" cx={x} cy={y} r={R}>
           {(blush ? ["#efc6b8", "#f9e4dc", "#fff6f2"] : ["#f3e3bf", "#fffcf4", "#ffffff"]).map((c, i) => (
@@ -582,7 +589,7 @@ function Blossom({ x, y, R, seed, id, blush = false }: { x: number; y: number; R
  * Three small blossoms with their leaves, sitting on a box's corner point. They
  * stay on the corner and outside the box, so they never cover its content.
  * When scrolled into view the leaves unfurl, then the flowers open one by one,
- * and afterwards they move very slightly as if in a breeze.
+ * and afterwards the whole spray moves very slightly as if in a breeze.
  * Place inside a `relative` box.
  */
 export function CornerBlossoms({ corner }: { corner: Corner }) {
@@ -596,7 +603,8 @@ export function CornerBlossoms({ corner }: { corner: Corner }) {
   ];
   return (
     <span aria-hidden className={`pointer-events-none absolute z-10 size-[76px] ${CORNER_POS[corner]}`}>
-      <motion.svg viewBox="-30 -30 60 60" className="h-full w-full overflow-visible drop-shadow-[0_2px_2px_rgb(70_55_25/0.12)]" initial="hidden" whileInView="show" viewport={{ once: true, margin: "-30px" }}>
+      <span className="breathe block h-full w-full" style={{ animationDelay: `${CORNER_DELAY[corner]}s` }}>
+      <motion.svg viewBox="-30 -30 60 60" className="h-full w-full overflow-visible" initial="hidden" whileInView="show" viewport={{ once: true, margin: "-30px" }}>
         <defs>
           <linearGradient id={`cbg-${id}`} x1="0" x2="1" y1="0" y2="1">
             <stop offset="0" stopColor="#ecd597" />
@@ -606,7 +614,17 @@ export function CornerBlossoms({ corner }: { corner: Corner }) {
             <stop offset="0" stopColor="#b9c9a6" />
             <stop offset="1" stopColor="#5f775a" />
           </linearGradient>
+          <radialGradient id={`cbs-${id}`}>
+            <stop offset="0.55" stopColor="#463719" stopOpacity="0.16" />
+            <stop offset="1" stopColor="#463719" stopOpacity="0" />
+          </radialGradient>
         </defs>
+        {/* soft shadow under the flowers, painted once instead of a live filter */}
+        <motion.g custom={2} variants={shadowIn}>
+          <circle cx="0.6" cy="1.8" r="12.5" fill={`url(#cbs-${id})`} />
+          <circle cx="-13.6" cy="-10.6" r="8.8" fill={`url(#cbs-${id})`} />
+          <circle cx="6.4" cy="-16.8" r="6.2" fill={`url(#cbs-${id})`} />
+        </motion.g>
         {leaves.map(([x, y, len, deg, ox, oy], i) => {
           const a = (deg * Math.PI) / 180;
           return (
@@ -626,11 +644,12 @@ export function CornerBlossoms({ corner }: { corner: Corner }) {
           <Blossom x={0} y={0} R={11} seed={1} id={id} />
         </motion.g>
       </motion.svg>
+      </span>
     </span>
   );
 }
 
-/** Specks of gold light drifting upwards. */
+/** Specks of gold light drifting upwards. Phones show at most eight. */
 export function GoldDust({ count = 14, className = "" }: { count?: number; className?: string }) {
   return (
     <div className={`pointer-events-none absolute inset-0 overflow-hidden ${className}`} aria-hidden>
@@ -639,7 +658,7 @@ export function GoldDust({ count = 14, className = "" }: { count?: number; class
         return (
           <span
             key={i}
-            className="float-up absolute rounded-full"
+            className={`float-up absolute rounded-full ${i >= 8 ? "max-sm:hidden" : ""}`}
             style={
               {
                 left: `${r2(rnd(i, 2) * 100)}%`,
@@ -670,9 +689,10 @@ export function LivePattern({ className = "", base = 0.1, glow = 0.6, size = 80 
       <div className="absolute inset-0" style={{ opacity: base }}>
         <GeoPattern size={size} className="h-full w-full" />
       </div>
-      <div className="pattern-sweep absolute inset-0 text-[#f2d68f]" style={{ opacity: glow }}>
-        <GeoPattern size={size} className="h-full w-full" />
-      </div>
+      <div
+        className="pattern-sweep absolute inset-0 text-[#f2d68f]"
+        style={{ opacity: glow, maskImage: TILE_MASK, WebkitMaskImage: TILE_MASK, maskSize: `${size}px ${size}px`, WebkitMaskSize: `${size}px ${size}px` }}
+      />
     </div>
   );
 }

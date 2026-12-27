@@ -11,7 +11,11 @@ export function Schedule({ lang, t }: { lang: Lang; t: UI }) {
   const date = formatDate(lang, wedding.date, { weekday: "long", month: "long", day: "numeric", year: "numeric" });
   return (
     <section id="schedule" className="bg-band/70 px-8 py-16 sm:px-5 md:py-24">
-      <Reveal className="arch-wrap relative mx-auto max-w-lg drop-shadow-[0_20px_25px_rgb(0_0_0/0.18)]">
+      <Reveal className="arch-wrap relative mx-auto max-w-lg">
+        {/* the arch's shadow, on a still copy so the moving light never redraws it */}
+        <div aria-hidden className="absolute inset-0 drop-shadow-[0_20px_25px_rgb(0_0_0/0.18)]">
+          <div className="arch absolute inset-0 bg-deep" />
+        </div>
         <div className="arch linen-deep relative px-8 pb-14 pt-[30cqw] text-center text-on-deep md:px-12">
           <LivePattern className="text-accent" base={0.13} glow={0.5} />
           <div className="relative">

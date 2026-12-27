@@ -42,6 +42,15 @@ const SPARKLES = Array.from({ length: 18 }, (_, i) => {
   return { x: Math.round(Math.cos(a) * d), y: Math.round(Math.sin(a) * d), delay: rnd(i, 7) * 0.5, size: 2 + rnd(i, 8) * 3 };
 });
 
+/** A still copy of a paper shape that casts the shadow, so the light moving on the real one never redraws it. */
+function EnvelopeShadow({ shape }: { shape: "env-pocket" | "env-flap" }) {
+  return (
+    <div aria-hidden className="env-shadow absolute inset-0">
+      <div className={`${shape} absolute inset-0`} />
+    </div>
+  );
+}
+
 /** The invitation card that comes out of the envelope. */
 function InviteCard({ lang }: { lang: Lang }) {
   const { partner1, partner2 } = wedding.couple;
@@ -151,7 +160,8 @@ export function Envelope({
         )}
 
         {/* front pocket */}
-        <div className="env-shadow absolute inset-0 z-[2]">
+        <div className="absolute inset-0 z-[2]">
+          <EnvelopeShadow shape="env-pocket" />
           <div className="env-pocket absolute inset-0">
             <GeoPattern emboss size={96} className="absolute inset-0 h-full w-full opacity-30" />
             <div className="shimmer absolute inset-0 opacity-60" style={{ animationDelay: "0.6s" }} />
@@ -175,7 +185,7 @@ export function Envelope({
 
         {/* top flap */}
         <motion.div
-          className="env-shadow absolute inset-x-0 top-0 z-[4] h-[47%] origin-top"
+          className="absolute inset-x-0 top-0 z-[4] h-[47%] origin-top will-change-transform"
           style={{ transformStyle: "preserve-3d" }}
           initial={false}
           animate={at(1) ? { rotateX: -170, opacity: 0 } : { rotateX: 0, opacity: 1 }}
@@ -184,6 +194,7 @@ export function Envelope({
             opacity: { duration: 0.35, delay: 0.95 },
           }}
         >
+          <EnvelopeShadow shape="env-flap" />
           <div className="env-flap absolute inset-0">
             <GeoPattern emboss size={96} className="absolute inset-0 h-full w-full opacity-80" />
             <div className="shimmer absolute inset-0" />
@@ -276,13 +287,13 @@ export function Envelope({
         <>
           {/* white rays turning behind the card */}
           <motion.div
-            className="rays pointer-events-none absolute left-1/2 top-[30%] size-[150vmax] -translate-x-1/2 -translate-y-1/2"
-            initial={{ opacity: 0, scale: 0.4, rotate: 0 }}
-            animate={{ opacity: at(3) ? 0.95 : 0.6, scale: at(3) ? 1 : 0.7, rotate: 40, top: at(3) ? "50%" : "30%" }}
+            className="rays pointer-events-none absolute left-1/2 top-[30%] size-[110vmax] -translate-x-1/2 -translate-y-1/2 will-change-transform sm:size-[150vmax]"
+            initial={{ opacity: 0, scale: 0.4, rotate: 0, y: "0vh" }}
+            animate={{ opacity: at(3) ? 0.95 : 0.6, scale: at(3) ? 1 : 0.7, rotate: 40, y: at(3) ? "20vh" : "0vh" }}
             transition={{ duration: 2.2, ease: "easeOut" }}
           />
           {SPARKLES.map((s, i) => (
-            <span key={i} className="pointer-events-none absolute left-1/2 top-[35%]">
+            <span key={i} className={`pointer-events-none absolute left-1/2 top-[35%] ${i >= 11 ? "max-sm:hidden" : ""}`}>
               <motion.span
                 className="block rounded-full bg-white"
                 style={{ width: s.size, height: s.size, boxShadow: `0 0 ${s.size * 3}px ${s.size}px rgb(255 255 255 / 0.9)` }}

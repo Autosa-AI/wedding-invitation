@@ -1,6 +1,6 @@
 "use client";
 
-import { useSyncExternalStore } from "react";
+import { useEffect, useSyncExternalStore } from "react";
 
 const noSubscribe = () => () => {};
 
@@ -49,4 +49,20 @@ const getServerClock = () => null;
 /** The current time in whole seconds, updated every second (null on the server). */
 export function useSecondClock(): number | null {
   return useSyncExternalStore(subscribeClock, getClock, getServerClock);
+}
+
+/**
+ * Marks each page section that is out of view with `data-offscreen`, and
+ * globals.css pauses the endless animations inside it. The margin starts them
+ * again just before a section scrolls in, so visitors never see one waiting.
+ */
+export function usePauseOffscreen(selector: string) {
+  useEffect(() => {
+    const observer = new IntersectionObserver(
+      (entries) => entries.forEach((e) => e.target.toggleAttribute("data-offscreen", !e.isIntersecting)),
+      { rootMargin: "120px 0px" },
+    );
+    document.querySelectorAll(selector).forEach((el) => observer.observe(el));
+    return () => observer.disconnect();
+  }, [selector]);
 }

@@ -188,19 +188,17 @@ body {
   animation: swing 6s ease-in-out infinite;
 }
 
-/* corner blossoms move a little, like flowers in a breeze */
+/* each corner spray moves a little as one piece, like flowers in a breeze */
 @keyframes breathe {
   0%,
   100% {
-    transform: rotate(-3deg) scale(1);
+    transform: rotate(-2deg) scale(1);
   }
   50% {
-    transform: rotate(4deg) scale(1.03);
+    transform: rotate(2.5deg) scale(1.03);
   }
 }
 .breathe {
-  transform-box: fill-box;
-  transform-origin: center;
   animation: breathe 7s ease-in-out infinite;
 }
 
@@ -217,20 +215,34 @@ body {
   animation: pulse-soft 2.4s ease-in-out infinite;
 }
 
-/* light sweeping across paper */
+/*
+ * Endless effects only animate `transform` and `opacity` on HTML elements, so the
+ * graphics chip moves a finished picture and nothing is redrawn. Keep filters
+ * (drop-shadow, blur) off any element that has one of these moving inside it.
+ */
+
+/* light sweeping across paper: a slanted band that slides over */
 @keyframes shimmer {
   0% {
-    background-position: 160% 0;
+    transform: translate3d(-190%, 0, 0) skewX(-20deg);
   }
   60%,
   100% {
-    background-position: -60% 0;
+    transform: translate3d(300%, 0, 0) skewX(-20deg);
   }
 }
 .shimmer {
-  background: linear-gradient(110deg, transparent 38%, rgb(255 255 255 / 0.6) 50%, transparent 62%);
-  background-size: 250% 100%;
+  overflow: hidden;
+}
+.shimmer::after {
+  content: "";
+  position: absolute;
+  inset-block: 0;
+  left: 0;
+  width: 60%;
+  background: linear-gradient(90deg, transparent, rgb(255 255 255 / 0.6), transparent);
   animation: shimmer 5s ease-in-out infinite;
+  animation-delay: inherit;
 }
 
 /* breathing halo behind the seal */
@@ -263,8 +275,6 @@ body {
 }
 .twinkle {
   animation: twinkle 3.2s ease-in-out infinite;
-  transform-box: fill-box;
-  transform-origin: center;
 }
 
 /* gold dust rising */
@@ -295,25 +305,26 @@ body {
   animation: spin-slow 180s linear infinite;
 }
 
-/* a band of light travelling over a pattern */
+/* a band of light travelling over a pattern: the pattern is a still mask, the light slides behind it */
 @keyframes sweep {
   0% {
-    -webkit-mask-position: 130% 0;
-    mask-position: 130% 0;
+    transform: translate3d(-220%, 0, 0) skewX(-25deg);
   }
   70%,
   100% {
-    -webkit-mask-position: -30% 0;
-    mask-position: -30% 0;
+    transform: translate3d(300%, 0, 0) skewX(-25deg);
   }
 }
 .pattern-sweep {
-  -webkit-mask-image: linear-gradient(115deg, transparent 38%, #000 50%, transparent 62%);
-  mask-image: linear-gradient(115deg, transparent 38%, #000 50%, transparent 62%);
-  -webkit-mask-size: 300% 100%;
-  mask-size: 300% 100%;
-  -webkit-mask-repeat: no-repeat;
-  mask-repeat: no-repeat;
+  overflow: hidden;
+}
+.pattern-sweep::after {
+  content: "";
+  position: absolute;
+  inset-block: 0;
+  left: 0;
+  width: 75%;
+  background: linear-gradient(90deg, transparent, currentColor, transparent);
   animation: sweep 8s ease-in-out infinite;
 }
 
@@ -339,8 +350,6 @@ body {
 }
 .flicker {
   animation: flicker 2.4s ease-in-out infinite;
-  transform-box: fill-box;
-  transform-origin: center;
 }
 
 /* light rays for the opening burst */
@@ -351,21 +360,30 @@ body {
   border-radius: 9999px;
 }
 
+/* Sections out of view, or still hidden behind the envelope, hold their motion (see usePauseOffscreen). */
+[data-offscreen] *,
+[data-offscreen] *::after,
+main[aria-hidden="true"] *,
+main[aria-hidden="true"] *::after {
+  animation-play-state: paused !important;
+}
+
 @media (prefers-reduced-motion: reduce) {
   .swing,
   .breathe,
   .pulse-soft,
-  .shimmer,
+  .shimmer::after,
   .halo,
   .twinkle,
   .float-up,
   .spin-slow,
-  .pattern-sweep,
+  .pattern-sweep::after,
   .flicker {
     animation: none;
   }
   .float-up,
-  .shimmer {
+  .shimmer,
+  .pattern-sweep::after {
     opacity: 0;
   }
   html {
