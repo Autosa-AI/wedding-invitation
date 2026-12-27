@@ -1,8 +1,8 @@
 "use client";
 
-import { useEffect, useRef, useState } from "react";
+import { memo, useEffect, useRef, useState } from "react";
 import { useBrowserValue, usePauseOffscreen } from "@/lib/browser";
-import { isLang, ui, type Lang } from "@/config/i18n";
+import { isLang, ui, type Lang, type UI } from "@/config/i18n";
 import { wedding } from "@/config/wedding";
 import { LanguagePicker, MusicButton } from "./Controls";
 import { GeoPattern } from "./Ornaments";
@@ -16,6 +16,22 @@ import { RsvpForm } from "./RsvpForm";
 import { Schedule } from "./Schedule";
 import { Story } from "./Story";
 import { Venue } from "./Venue";
+
+/** Everything below the hero. Memoised, so opening the envelope never re-renders it. */
+const Sections = memo(function Sections({ lang, t, guest }: { lang: Lang; t: UI; guest: string | null }) {
+  return (
+    <>
+      <Ayah lang={lang} t={t} />
+      <Countdown lang={lang} t={t} />
+      <Venue lang={lang} t={t} />
+      <Schedule lang={lang} t={t} />
+      <Story lang={lang} t={t} />
+      <Faq lang={lang} t={t} />
+      <RsvpForm lang={lang} t={t} guest={guest} />
+    </>
+  );
+});
+const PageFooter = memo(Footer);
 
 /**
  * The whole invitation. Personal links work through the URL:
@@ -102,15 +118,9 @@ export function Invitation() {
 
       <main aria-hidden={!revealed} className="overflow-x-clip">
         <Hero lang={lang} revealed={revealed} />
-        <Ayah lang={lang} t={t} />
-        <Countdown lang={lang} t={t} />
-        <Venue lang={lang} t={t} />
-        <Schedule lang={lang} t={t} />
-        <Story lang={lang} t={t} />
-        <Faq lang={lang} t={t} />
-        <RsvpForm lang={lang} t={t} guest={guest} />
+        <Sections lang={lang} t={t} guest={guest} />
       </main>
-      <Footer lang={lang} t={t} />
+      <PageFooter lang={lang} t={t} />
     </div>
   );
 }

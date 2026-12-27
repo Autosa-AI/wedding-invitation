@@ -7,9 +7,12 @@ import { formatDate } from "@/lib/format";
 import { Divider, GeoBand, GoldDust, HangingBlooms, MosqueSkyline, NameWreath } from "./Ornaments";
 
 const ease = [0.22, 1, 0.36, 1] as const;
+/** Speed of the staggered entrance: lower is quicker. */
+const PACE = 0.6;
 const item: Variants = {
-  hidden: { opacity: 0, y: 14 },
-  show: (d: number) => ({ opacity: 1, y: 0, transition: { duration: 1, delay: d, ease } }),
+  // `transform` as one string (not `y`) lets the browser run it off the main thread
+  hidden: { opacity: 0, transform: "translateY(14px)" },
+  show: (d: number) => ({ opacity: 1, transform: "translateY(0px)", transition: { duration: 0.9, delay: d * PACE, ease } }),
 };
 
 function HangingFlowers({
@@ -28,7 +31,7 @@ function HangingFlowers({
   return (
     <motion.div
       className={`pointer-events-none absolute top-[20px] flex flex-col items-center ${className}`}
-      variants={{ hidden: { y: -120, opacity: 0 }, show: { y: 0, opacity: 1, transition: { duration: 1.8, delay, ease } } }}
+      variants={{ hidden: { transform: "translateY(-120px)", opacity: 0 }, show: { transform: "translateY(0px)", opacity: 1, transition: { duration: 1.5, delay, ease } } }}
     >
       <div className="swing flex flex-col items-center" style={{ animationDelay: `${-delay * 3}s` }}>
         <span className="w-px bg-accent/60" style={{ height: chain }} />
@@ -112,7 +115,7 @@ export function Hero({ lang, revealed }: { lang: Lang; revealed: boolean }) {
 
       <motion.div
         className="pointer-events-none absolute inset-x-0 bottom-0 mx-auto max-w-xl px-2 lg:max-w-2xl"
-        variants={{ hidden: { y: 50, opacity: 0 }, show: { y: 0, opacity: 1, transition: { duration: 1.6, delay: 0.3, ease } } }}
+        variants={{ hidden: { transform: "translateY(50px)", opacity: 0 }, show: { transform: "translateY(0px)", opacity: 1, transition: { duration: 1.3, delay: 0.15, ease } } }}
       >
         <MosqueSkyline className="w-full" />
       </motion.div>

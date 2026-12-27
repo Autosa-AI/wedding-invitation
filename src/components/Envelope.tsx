@@ -1,28 +1,31 @@
 "use client";
 
-import { motion, useReducedMotion } from "framer-motion";
-import { useState } from "react";
+import { memo, useEffect, useRef, useState } from "react";
 import type { Lang, UI } from "@/config/i18n";
 import { wedding } from "@/config/wedding";
+import { useOpeningSound } from "@/lib/browser";
 import { Divider, GeoPattern, GoldDust, Flower, WaxSeal } from "./Ornaments";
 
 /**
- * Opening sequence, one step after another:
- *  0 closed   → waiting for a tap
- *  1 crack    → the seal glints white, cracks, and its halves fall away; the flap lifts
- *  2 rise     → the invitation card slides up out of the pocket in white light
- *  3 forward  → the envelope drops away and the card comes forward
- *  4 flash    → clear white light fills the screen
- *  5 leaving  → the light fades to reveal the invitation
+ * Opening sequence. One tap adds the class `is-opening`, and the "Opening the
+ * envelope" keyframes in globals.css play the whole timeline:
+ *   crack   → the seal glints white, cracks, and its halves fall away; the flap lifts
+ *   rise    → the invitation card slides up out of the pocket in white light
+ *   forward → the envelope drops away and the card comes forward
+ *   flash   → clear white light fills the screen, then fades to reveal the invitation
+ * Every piece is on the page before the tap, and only transform and opacity move,
+ * so nothing is built or drawn midway, even on a slow phone.
+ *
+ * These two moments (ms) must match the keyframe timings in globals.css.
  */
-const STEPS = { crack: 0, rise: 1150, forward: 2300, flash: 2950, leaving: 3450 } as const;
-type Stage = 0 | 1 | 2 | 3 | 4 | 5;
+const REVEAL_AT = 2150;
+const DONE_AT = 2850;
 
 const SEAL = "absolute left-1/2 top-[47%] -translate-x-1/2 -translate-y-1/2";
+const CARD = "absolute left-1/2 top-[25%] aspect-[5/7] w-[min(74vw,340px)] -translate-x-1/2";
 const CRACK_LEFT = "polygon(0 0, 53% 0, 46% 18%, 56% 37%, 45% 58%, 55% 78%, 48% 100%, 0 100%)";
 const CRACK_RIGHT = "polygon(53% 0, 100% 0, 100% 100%, 48% 100%, 55% 78%, 45% 58%, 56% 37%, 46% 18%)";
 const CRACK_LINE = "M53 0 L46 18 L56 37 L45 58 L55 78 L48 100";
-const EASE_SOFT = [0.65, 0, 0.35, 1] as const;
 
 const rnd = (i: number, salt: number) => {
   const x = Math.sin(i * 91.7 + salt * 47.3) * 43758.5453;
@@ -39,8 +42,18 @@ const CHIPS = Array.from({ length: 7 }, (_, i) => ({
 const SPARKLES = Array.from({ length: 18 }, (_, i) => {
   const a = -Math.PI / 2 + (rnd(i, 5) - 0.5) * Math.PI * 1.3;
   const d = 90 + rnd(i, 6) * 170;
-  return { x: Math.round(Math.cos(a) * d), y: Math.round(Math.sin(a) * d), delay: rnd(i, 7) * 0.5, size: 2 + rnd(i, 8) * 3 };
+  return {
+    x: Math.round(Math.cos(a) * d),
+    y: Math.round(Math.sin(a) * d),
+    delay: Math.round(rnd(i, 7) * 300),
+    size: Math.round((2 + rnd(i, 8) * 3) * 6),
+  };
 });
+/** Rays of light as one shape that fades outwards by itself, so it needs no mask. */
+const RAYS = Array.from({ length: 24 }, (_, i) => {
+  const at = (deg: number) => `${(50 + 50 * Math.cos((deg * Math.PI) / 180)).toFixed(2)} ${(50 + 50 * Math.sin((deg * Math.PI) / 180)).toFixed(2)}`;
+  return `M50 50L${at(i * 15)}L${at(i * 15 + 4.5)}Z`;
+}).join("");
 
 /** A still copy of a paper shape that casts the shadow, so the light moving on the real one never redraws it. */
 function EnvelopeShadow({ shape }: { shape: "env-pocket" | "env-flap" }) {
@@ -52,10 +65,10 @@ function EnvelopeShadow({ shape }: { shape: "env-pocket" | "env-flap" }) {
 }
 
 /** The invitation card that comes out of the envelope. */
-function InviteCard({ lang }: { lang: Lang }) {
+const InviteCard = memo(function InviteCard({ lang }: { lang: Lang }) {
   const { partner1, partner2 } = wedding.couple;
   return (
-    <div className="relative h-full w-full overflow-hidden rounded-[3px] bg-[#fffdf8] shadow-[0_30px_60px_-25px_rgb(40_30_10/0.45),0_0_0_1px_rgb(0_0_0/0.03)]">
+    <div className="env-card relative h-full w-full overflow-hidden rounded-[3px] bg-[#fffdf8] shadow-[0_30px_60px_-25px_rgb(40_30_10/0.45),0_0_0_1px_rgb(0_0_0/0.03)]">
       <div className="absolute inset-0 text-accent opacity-[0.07]">
         <GeoPattern size={56} className="h-full w-full" />
       </div>
@@ -72,10 +85,9 @@ function InviteCard({ lang }: { lang: Lang }) {
         <p className="font-names text-[34px] leading-tight text-ink rtl:text-[46px] rtl:leading-[1.2]">{partner2[lang]}</p>
         <Divider className="mt-5" />
       </div>
-      <div className="shimmer absolute inset-0 opacity-80" />
     </div>
   );
-}
+});
 
 export function Envelope({
   t,
@@ -96,71 +108,40 @@ export function Envelope({
   onReveal: () => void;
   onDone: () => void;
 }) {
-  const [stage, setStage] = useState<Stage>(0);
-  const reduce = useReducedMotion();
-  const at = (s: Stage) => stage >= s;
+  const [opening, setOpening] = useState(false);
+  const playSound = useOpeningSound(wedding.openingSound);
+  const timers = useRef<number[]>([]);
+  useEffect(() => () => timers.current.forEach((id) => window.clearTimeout(id)), []);
 
   function open() {
-    if (stage !== 0) return;
+    if (opening) return;
+    setOpening(true);
     onOpen();
-    if (reduce) {
-      setStage(5);
-      onReveal();
-      return;
-    }
-    setStage(1);
-    window.setTimeout(() => setStage(2), STEPS.rise);
-    window.setTimeout(() => setStage(3), STEPS.forward);
-    window.setTimeout(() => setStage(4), STEPS.flash);
-    window.setTimeout(() => {
-      setStage(5);
-      onReveal();
-    }, STEPS.leaving);
+    const reduce = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+    if (!reduce) playSound();
+    timers.current = [window.setTimeout(onReveal, reduce ? 0 : REVEAL_AT), window.setTimeout(onDone, reduce ? 300 : DONE_AT)];
   }
 
-  const idle = ready && stage === 0;
+  const idle = ready && !opening;
+  const whenIdle = `transition-opacity duration-300 ${idle ? "opacity-100" : "opacity-0"}`;
 
   return (
-    <motion.div
-      className="env-body fixed inset-0 z-40 overflow-hidden"
-      style={{ perspective: 1400 }}
-      animate={{ opacity: at(5) ? 0 : 1 }}
-      transition={{ duration: reduce ? 0.25 : 1.1, ease: "easeInOut" }}
-      onAnimationComplete={() => at(5) && onDone()}
-      onClick={open}
-      role="dialog"
-      aria-label={t.tapSeal}
-    >
+    <div className={`env-root env-body fixed inset-0 z-40 overflow-hidden ${opening ? "is-opening" : ""}`} onClick={open} role="dialog" aria-label={t.tapSeal}>
       {/* ---------------- the envelope (drops away once the card is out) ---------------- */}
-      <motion.div
-        className="env-body absolute inset-0"
-        initial={false}
-        animate={at(3) ? { y: "38vh", opacity: 0 } : at(2) ? { y: "16vh", opacity: 1 } : { y: 0, opacity: 1 }}
-        transition={{ duration: at(3) ? 0.9 : 1.2, ease: EASE_SOFT }}
-      >
+      <div className="env-paper env-body absolute inset-0">
         {/* clear white light inside the envelope */}
-        <motion.div
-          className="absolute inset-0"
+        <div
+          className="env-glow absolute inset-0"
           style={{ background: "radial-gradient(ellipse 70% 40% at 50% 40%, #fff 0%, rgb(255 255 255 / 0.85) 35%, rgb(255 255 255 / 0) 72%)" }}
-          initial={{ opacity: 0 }}
-          animate={{ opacity: at(1) ? 1 : 0 }}
-          transition={{ duration: 0.9, delay: 0.45 }}
         />
 
         {/* the card, inside the envelope until it rises */}
-        {!at(3) && (
-          <motion.div
-            className="absolute left-1/2 top-[25%] z-[1] aspect-[5/7] w-[min(74vw,340px)] -translate-x-1/2"
-            initial={false}
-            animate={at(2) ? { y: "-30vh", opacity: 1 } : { y: 0, opacity: at(1) ? 1 : 0 }}
-            transition={{ y: { duration: 1.25, ease: EASE_SOFT }, opacity: { duration: 0.3, delay: 0.5 } }}
-          >
-            <InviteCard lang={lang} />
-          </motion.div>
-        )}
+        <div aria-hidden className={`env-card-in ${CARD} z-[1]`}>
+          <InviteCard lang={lang} />
+        </div>
 
         {/* front pocket */}
-        <div className="absolute inset-0 z-[2]">
+        <div className="env-front absolute inset-0 z-[2]">
           <EnvelopeShadow shape="env-pocket" />
           <div className="env-pocket absolute inset-0">
             <GeoPattern emboss size={96} className="absolute inset-0 h-full w-full opacity-30" />
@@ -169,160 +150,118 @@ export function Envelope({
         </div>
 
         {/* guest name */}
-        <motion.div
-          className="absolute inset-x-0 top-[66%] z-[3] px-8 text-center"
-          initial={{ opacity: 0 }}
-          animate={{ opacity: idle ? 1 : 0 }}
-          transition={{ duration: 0.6 }}
-        >
+        <div className={`absolute inset-x-0 top-[66%] z-[3] px-8 text-center ${whenIdle}`}>
           {guest && (
             <>
               <p className="eyebrow">{t.dear}</p>
               <p className="mt-2 font-names text-2xl text-ink/80 rtl:text-4xl">{guest}</p>
             </>
           )}
-        </motion.div>
+        </div>
 
         {/* top flap */}
-        <motion.div
-          className="absolute inset-x-0 top-0 z-[4] h-[47%] origin-top will-change-transform"
-          style={{ transformStyle: "preserve-3d" }}
-          initial={false}
-          animate={at(1) ? { rotateX: -170, opacity: 0 } : { rotateX: 0, opacity: 1 }}
-          transition={{
-            rotateX: { duration: 1.15, delay: 0.3, ease: [0.55, 0, 0.3, 1] },
-            opacity: { duration: 0.35, delay: 0.95 },
-          }}
-        >
+        <div className="env-lift absolute inset-x-0 top-0 z-[4] h-[47%] origin-top">
           <EnvelopeShadow shape="env-flap" />
           <div className="env-flap absolute inset-0">
             <GeoPattern emboss size={96} className="absolute inset-0 h-full w-full opacity-80" />
             <div className="shimmer absolute inset-0" />
           </div>
-        </motion.div>
+        </div>
 
         {/* soft white halo behind the seal while waiting */}
-        <motion.div
-          className={`${SEAL} z-[5] size-52 rounded-full`}
-          initial={{ opacity: 0 }}
-          animate={{ opacity: idle ? 1 : 0 }}
-          transition={{ duration: 0.5 }}
-        >
+        <div className={`${SEAL} z-[5] size-52 rounded-full ${whenIdle}`}>
           <div className="halo h-full w-full rounded-full" style={{ background: "radial-gradient(circle, rgb(255 255 255 / 0.95), rgb(255 255 255 / 0) 65%)" }} />
-        </motion.div>
+        </div>
 
         {/* the wax seal */}
-        <motion.button
+        <button
           type="button"
           aria-label={t.tapSeal}
-          className={`${SEAL} z-10 size-28 cursor-pointer rounded-full outline-none focus-visible:ring-2 focus-visible:ring-accent md:size-32`}
-          style={{ filter: "drop-shadow(0 6px 8px rgb(80 60 30 / .28)) drop-shadow(0 1px 1px rgb(80 60 30 / .25))" }}
-          initial={{ scale: 0.6, opacity: 0 }}
-          animate={at(1) ? { scale: [1, 0.88, 1.02], opacity: 1 } : { scale: ready ? 1 : 0.6, opacity: ready ? 1 : 0 }}
-          transition={at(1) ? { duration: 0.3, times: [0, 0.45, 1] } : { duration: 0.8, ease: "backOut" }}
-          whileHover={stage === 0 ? { scale: 1.05 } : undefined}
+          className={`${SEAL} z-10 size-28 cursor-pointer rounded-full outline-none transition-[scale,opacity] duration-700 ease-[cubic-bezier(0.34,1.56,0.64,1)] focus-visible:ring-2 focus-visible:ring-accent md:size-32 ${
+            ready ? "scale-100 opacity-100" : "scale-[0.6] opacity-0"
+          } ${idle ? "hover:scale-105" : ""}`}
         >
-          {[CRACK_LEFT, CRACK_RIGHT].map((clip, i) => {
-            const dir = i === 0 ? -1 : 1;
-            return (
-              <motion.span
+          <span className="env-press absolute inset-0">
+            <span
+              className="env-seal-shadow absolute -inset-[9%] translate-y-[5%] rounded-full"
+              style={{ background: "radial-gradient(closest-side, rgb(80 60 30 / 0.26) 72%, rgb(80 60 30 / 0.1) 86%, rgb(80 60 30 / 0) 100%)" }}
+            />
+            {[CRACK_LEFT, CRACK_RIGHT].map((clip, i) => (
+              <span
                 key={clip}
-                className="absolute inset-0"
-                style={{ clipPath: clip, transformOrigin: i === 0 ? "30% 80%" : "70% 80%" }}
-                initial={false}
-                animate={at(1) ? { x: dir * 46, y: 150, rotate: dir * 38, opacity: 0 } : { x: 0, y: 0, rotate: 0, opacity: 1 }}
-                transition={{ duration: 1.05, delay: 0.32, ease: [0.45, 0, 0.8, 0.45] }}
+                className="env-half absolute inset-0"
+                style={{ clipPath: clip, transformOrigin: i === 0 ? "30% 80%" : "70% 80%", "--dir": i === 0 ? -1 : 1 } as React.CSSProperties}
               >
                 <WaxSeal symbol={seal} className="h-full w-full" />
-              </motion.span>
-            );
-          })}
-          {/* white glint along the crack */}
-          {at(1) && (
-            <svg viewBox="0 0 100 100" className="pointer-events-none absolute inset-0 h-full w-full overflow-visible" aria-hidden>
-              <motion.path
-                d={CRACK_LINE}
-                fill="none"
-                stroke="#fff"
-                strokeWidth="3"
-                strokeLinecap="round"
-                style={{ filter: "drop-shadow(0 0 4px #fff) drop-shadow(0 0 10px #fff)" }}
-                initial={{ pathLength: 0, opacity: 1 }}
-                animate={{ pathLength: 1, opacity: [1, 1, 0] }}
-                transition={{ pathLength: { duration: 0.28, delay: 0.08 }, opacity: { duration: 0.6, delay: 0.1, times: [0, 0.5, 1] } }}
-              />
-            </svg>
-          )}
-        </motion.button>
+              </span>
+            ))}
+            {/* white glint along the crack */}
+            <span className="env-glint pointer-events-none absolute inset-0 origin-top">
+              <svg viewBox="0 0 100 100" className="h-full w-full overflow-visible" fill="none" stroke="#fff" strokeLinecap="round" strokeLinejoin="round" aria-hidden>
+                <path d={CRACK_LINE} strokeWidth="13" strokeOpacity="0.18" />
+                <path d={CRACK_LINE} strokeWidth="7" strokeOpacity="0.35" />
+                <path d={CRACK_LINE} strokeWidth="3" />
+              </svg>
+            </span>
+          </span>
+        </button>
 
         {/* wax chips */}
-        {at(1) &&
-          CHIPS.map((c, i) => (
-            <span key={i} className={`${SEAL} z-10`}>
-              <motion.span
-                className="block rounded-[40%] bg-wax shadow-sm"
-                style={{ width: c.size, height: c.size * 0.8 }}
-                initial={{ x: 0, y: 0, opacity: 0 }}
-                animate={{ x: c.x, y: c.y, rotate: c.rotate, opacity: [0, 1, 1, 0] }}
-                transition={{ duration: 0.95, delay: 0.3, ease: [0.3, 0, 0.8, 0.5] }}
-              />
-            </span>
-          ))}
+        {CHIPS.map((c, i) => (
+          <span key={i} className={`${SEAL} pointer-events-none z-10`}>
+            <span
+              className="env-chip block rounded-[40%] bg-wax"
+              style={{ width: c.size, height: c.size * 0.8, "--x": `${c.x}px`, "--y": `${c.y}px`, "--r": `${c.rotate}deg` } as React.CSSProperties}
+            />
+          </span>
+        ))}
 
         {/* prompt */}
-        <motion.div
-          className="absolute inset-x-0 bottom-[6%] z-[3] text-center"
-          initial={{ opacity: 0 }}
-          animate={{ opacity: idle ? 1 : 0 }}
-          transition={{ duration: 0.5, delay: idle ? 0.6 : 0 }}
-        >
+        <div className={`absolute inset-x-0 bottom-[6%] z-[3] text-center ${whenIdle}`}>
           <p className="eyebrow pulse-soft rtl:text-sm">{t.tapSeal}</p>
-        </motion.div>
-      </motion.div>
+        </div>
+      </div>
 
       {idle && <GoldDust count={14} />}
 
       {/* ---------------- the card, once it is out of the envelope ---------------- */}
-      {at(2) && (
-        <>
-          {/* white rays turning behind the card */}
-          <motion.div
-            className="rays pointer-events-none absolute left-1/2 top-[30%] size-[110vmax] -translate-x-1/2 -translate-y-1/2 will-change-transform sm:size-[150vmax]"
-            initial={{ opacity: 0, scale: 0.4, rotate: 0, y: "0vh" }}
-            animate={{ opacity: at(3) ? 0.95 : 0.6, scale: at(3) ? 1 : 0.7, rotate: 40, y: at(3) ? "20vh" : "0vh" }}
-            transition={{ duration: 2.2, ease: "easeOut" }}
+      {/* white rays turning behind the card */}
+      <div aria-hidden className="pointer-events-none absolute left-1/2 top-[30%] size-[100vmax] -translate-x-1/2 -translate-y-1/2 sm:size-[150vmax]">
+        <svg viewBox="0 0 100 100" className="env-rays block h-full w-full">
+          <defs>
+            <radialGradient id="env-rays-fade" gradientUnits="userSpaceOnUse" cx="50" cy="50" r="36">
+              <stop offset="0" stopColor="#fff" stopOpacity="0.9" />
+              <stop offset="0.5" stopColor="#fff" stopOpacity="0.55" />
+              <stop offset="1" stopColor="#fff" stopOpacity="0" />
+            </radialGradient>
+          </defs>
+          <path d={RAYS} fill="url(#env-rays-fade)" />
+        </svg>
+      </div>
+      {SPARKLES.map((s, i) => (
+        <span key={i} className={`pointer-events-none absolute left-1/2 top-[35%] ${i >= 11 ? "max-sm:hidden" : ""}`}>
+          <span
+            className="env-spark block rounded-full"
+            style={
+              {
+                width: s.size,
+                height: s.size,
+                margin: -s.size / 2,
+                background: "radial-gradient(closest-side, #fff 18%, rgb(255 255 255 / 0.55) 34%, rgb(255 255 255 / 0))",
+                "--x": `${s.x}px`,
+                "--y": `${s.y}px`,
+                "--d": `${s.delay}ms`,
+              } as React.CSSProperties
+            }
           />
-          {SPARKLES.map((s, i) => (
-            <span key={i} className={`pointer-events-none absolute left-1/2 top-[35%] ${i >= 11 ? "max-sm:hidden" : ""}`}>
-              <motion.span
-                className="block rounded-full bg-white"
-                style={{ width: s.size, height: s.size, boxShadow: `0 0 ${s.size * 3}px ${s.size}px rgb(255 255 255 / 0.9)` }}
-                initial={{ x: 0, y: 0, opacity: 0 }}
-                animate={{ x: s.x, y: s.y, opacity: [0, 1, 0] }}
-                transition={{ duration: 1.6, delay: 0.2 + s.delay, ease: "easeOut" }}
-              />
-            </span>
-          ))}
-        </>
-      )}
-      {at(3) && (
-        <motion.div
-          className="absolute left-1/2 top-[25%] z-30 aspect-[5/7] w-[min(74vw,340px)] -translate-x-1/2"
-          initial={{ y: "calc(-30vh + 16vh)", scale: 1 }}
-          animate={at(4) ? { y: "calc(25vh - 50%)", scale: 1.5, opacity: 0.2 } : { y: "calc(25vh - 50%)", scale: 1.1, opacity: 1 }}
-          transition={at(4) ? { duration: 0.9, ease: "easeIn" } : { duration: 0.7, ease: EASE_SOFT }}
-        >
-          <InviteCard lang={lang} />
-        </motion.div>
-      )}
+        </span>
+      ))}
+      <div aria-hidden className={`env-card-out ${CARD} pointer-events-none z-30`}>
+        <InviteCard lang={lang} />
+      </div>
 
       {/* clear, strong white light */}
-      <motion.div
-        className="pointer-events-none absolute inset-0 z-40 bg-white"
-        initial={{ opacity: 0 }}
-        animate={{ opacity: at(4) ? 1 : 0 }}
-        transition={{ duration: 0.5, ease: "easeOut" }}
-      />
-    </motion.div>
+      <div className="env-flash pointer-events-none absolute inset-0 z-40 bg-white" />
+    </div>
   );
 }
