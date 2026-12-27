@@ -21,9 +21,7 @@ Interface wording (buttons, labels) is in `src/config/i18n.ts`.
 
 Mosque photos are in `src/assets/mosque/`. They were resized and their metadata (including any location data) was removed. To change them, replace the files and update the `photos` list in the config.
 
-The envelope opens with a short sound, `public/envelope-open.mp3`, timed to the animation. Set `openingSound: ""` in the config to turn it off. Phones on silent may not play it.
-
-Optional background sound: put an mp3 you have the rights to in `public/`, then set `music: "/your-file.mp3"`. A play/pause button appears once the envelope opens.
+Optional sound: put an mp3 you have the rights to in `public/`, then set `music: "/your-file.mp3"`. A play/pause button appears once the envelope opens.
 
 ## Personal guest links
 

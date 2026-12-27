@@ -143,9 +143,6 @@ export const wedding = {
     askEmail: false,
   },
 
-  /** Short sound played while the envelope opens, timed to its animation. "" = none. */
-  openingSound: "/envelope-open.mp3",
-
   /**
    * Optional background sound (for example a nasheed you have the rights to).
    * Put the mp3 in /public and write its path, e.g. "/nasheed.mp3". "" = none.

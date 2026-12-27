@@ -93,13 +93,17 @@ body {
 
 /* ---------- Textures ---------- */
 :root {
-  --noise: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='220' height='220'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='.85' numOctaves='3' stitchTiles='stitch'/%3E%3CfeColorMatrix values='0 0 0 0 .35 0 0 0 0 .32 0 0 0 0 .25 0 0 0 .09 0'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23n)'/%3E%3C/svg%3E");
+  /* fine paper grain, a ready-made image (440px, shown at 220px) so phones never compute it */
+  --noise: url("../assets/paper-grain.webp");
   --weave:
     repeating-linear-gradient(0deg, rgb(90 80 60 / 0.025) 0 1px, transparent 1px 3px),
     repeating-linear-gradient(90deg, rgb(90 80 60 / 0.025) 0 1px, transparent 1px 3px);
 }
 .linen {
   background-image: var(--noise), var(--weave);
+  background-size:
+    220px 220px,
+    auto;
 }
 .linen-deep {
   background-color: var(--c-deep);
@@ -107,6 +111,10 @@ body {
     var(--noise),
     radial-gradient(ellipse at 30% 20%, rgb(255 255 255 / 0.06), transparent 55%),
     radial-gradient(ellipse at 70% 80%, rgb(0 0 0 / 0.12), transparent 60%);
+  background-size:
+    220px 220px,
+    auto,
+    auto;
 }
 
 /* Islamic pointed arch. The wrapper must be a size container (class "arch-wrap"). */
@@ -158,15 +166,18 @@ body {
 .env-body {
   background-color: color-mix(in srgb, var(--c-envelope) 96.5%, var(--c-ink));
   background-image: var(--noise);
+  background-size: 220px 220px;
 }
 .env-pocket {
   background-color: var(--c-envelope);
   background-image: var(--noise);
+  background-size: 220px 220px;
   clip-path: polygon(0 37%, 50% 55%, 100% 35%, 100% 100%, 0 100%);
 }
 .env-flap {
   background-color: color-mix(in srgb, var(--c-envelope) 98%, white);
   background-image: var(--noise);
+  background-size: 220px 220px;
   clip-path: polygon(0 0, 100% 0, 100% 64%, 50% 100%, 0 70%);
 }
 .env-shadow {
@@ -591,10 +602,11 @@ body {
 }
 
 /* Sections out of view, or still hidden behind the envelope, hold their motion (see usePauseOffscreen). */
-[data-offscreen] *,
-[data-offscreen] *::after,
-main[aria-hidden="true"] *,
-main[aria-hidden="true"] *::after {
+/* Named classes, not `*`: toggling this must not make the browser re-check every element. */
+[data-offscreen] :is(.swing, .breathe, .twinkle, .float-up, .flicker),
+[data-offscreen] :is(.shimmer, .pattern-sweep)::after,
+main[aria-hidden="true"] :is(.swing, .breathe, .twinkle, .float-up, .flicker),
+main[aria-hidden="true"] :is(.shimmer, .pattern-sweep)::after {
   animation-play-state: paused !important;
 }
 

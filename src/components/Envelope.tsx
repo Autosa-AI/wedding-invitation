@@ -3,7 +3,6 @@
 import { memo, useEffect, useRef, useState } from "react";
 import type { Lang, UI } from "@/config/i18n";
 import { wedding } from "@/config/wedding";
-import { useOpeningSound } from "@/lib/browser";
 import { Divider, GeoPattern, GoldDust, Flower, WaxSeal } from "./Ornaments";
 
 /**
@@ -109,7 +108,6 @@ export function Envelope({
   onDone: () => void;
 }) {
   const [opening, setOpening] = useState(false);
-  const playSound = useOpeningSound(wedding.openingSound);
   const timers = useRef<number[]>([]);
   useEffect(() => () => timers.current.forEach((id) => window.clearTimeout(id)), []);
 
@@ -118,7 +116,6 @@ export function Envelope({
     setOpening(true);
     onOpen();
     const reduce = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
-    if (!reduce) playSound();
     timers.current = [window.setTimeout(onReveal, reduce ? 0 : REVEAL_AT), window.setTimeout(onDone, reduce ? 300 : DONE_AT)];
   }
 

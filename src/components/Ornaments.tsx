@@ -1,6 +1,6 @@
 "use client";
 
-import { motion } from "framer-motion";
+import { motion, type Variants } from "framer-motion";
 import { useId } from "react";
 
 type SvgProps = { className?: string };
@@ -519,18 +519,17 @@ const CORNER_POS: Record<Corner, string> = {
 const soft = [0.16, 1, 0.3, 1] as const;
 /** Each flower opens from a small closed bud, turning a little as it unfolds. */
 const bloomIn = {
-  hidden: { scale: 0.15, rotate: -40, opacity: 0 },
+  hidden: { transform: "rotate(-40deg) scale(0.15)", opacity: 0 },
   show: (i: number) => ({
-    scale: 1,
-    rotate: 0,
+    transform: "rotate(0deg) scale(1)",
     opacity: 1,
     transition: { duration: 1.5, delay: 0.55 + i * 0.35, ease: soft, opacity: { duration: 0.5, delay: 0.55 + i * 0.35 } },
   }),
 };
 /** Leaves unfurl from their stem first. */
 const leafIn = {
-  hidden: { scale: 0, opacity: 0 },
-  show: (i: number) => ({ scale: 1, opacity: 1, transition: { duration: 1.1, delay: i * 0.15, ease: soft } }),
+  hidden: { transform: "scale(0)", opacity: 0 },
+  show: (i: number) => ({ transform: "scale(1)", opacity: 1, transition: { duration: 1.1, delay: i * 0.15, ease: soft } }),
 };
 
 const shadowIn = {
@@ -539,6 +538,25 @@ const shadowIn = {
 };
 /** Each corner starts at a different moment, so the sprays never move in step. */
 const CORNER_DELAY: Record<Corner, number> = { "top-start": 0, "top-end": -1.7, "bottom-start": -3.1, "bottom-end": -5.2 };
+
+/**
+ * One piece of a corner spray on its own sheet, growing from the point (x, y).
+ * Separate sheets let the graphics chip open each flower without redrawing it.
+ */
+function Sheet({ x, y, i, variants, children }: { x: number; y: number; i: number; variants: Variants; children: React.ReactNode }) {
+  return (
+    <motion.span
+      className="absolute inset-0"
+      style={{ transformOrigin: `${r2(((x + 30) / 60) * 100)}% ${r2(((y + 30) / 60) * 100)}%` }}
+      custom={i}
+      variants={variants}
+    >
+      <svg viewBox="-30 -30 60 60" className="block h-full w-full overflow-visible">
+        {children}
+      </svg>
+    </motion.span>
+  );
+}
 
 /**
  * A five-petalled blossom drawn a little irregular, like a real flower: petals of
@@ -595,55 +613,57 @@ function Blossom({ x, y, R, seed, id, blush = false }: { x: number; y: number; R
 export function CornerBlossoms({ corner }: { corner: Corner }) {
   const id = safeId(useId());
   const leafFill = `url(#cbl-${id})`;
-  const leaves: [number, number, number, number, number, number][] = [
-    // x, y, length, angle, originX, originY (the leaf's base, for the unfurl)
-    [0, 0, 22, 198, 1, 0.75],
-    [0, 0, 21, 250, 0.75, 1],
-    [-14, -12, 11, 225, 1, 1],
+  const leaves: [number, number, number, number][] = [
+    // x, y (the leaf's base), length, angle
+    [0, 0, 22, 198],
+    [0, 0, 21, 250],
+    [-14, -12, 11, 225],
   ];
   return (
     <span aria-hidden className={`pointer-events-none absolute z-10 size-[76px] ${CORNER_POS[corner]}`}>
       <span className="breathe block h-full w-full" style={{ animationDelay: `${CORNER_DELAY[corner]}s` }}>
-      <motion.svg viewBox="-30 -30 60 60" className="h-full w-full overflow-visible" initial="hidden" whileInView="show" viewport={{ once: true, margin: "-30px" }}>
-        <defs>
-          <linearGradient id={`cbg-${id}`} x1="0" x2="1" y1="0" y2="1">
-            <stop offset="0" stopColor="#ecd597" />
-            <stop offset="1" stopColor="#a87b34" />
-          </linearGradient>
-          <linearGradient id={`cbl-${id}`} x1="0" x2="1" y1="0" y2="1">
-            <stop offset="0" stopColor="#b9c9a6" />
-            <stop offset="1" stopColor="#5f775a" />
-          </linearGradient>
-          <radialGradient id={`cbs-${id}`}>
-            <stop offset="0.55" stopColor="#463719" stopOpacity="0.16" />
-            <stop offset="1" stopColor="#463719" stopOpacity="0" />
-          </radialGradient>
-        </defs>
-        {/* soft shadow under the flowers, painted once instead of a live filter */}
-        <motion.g custom={2} variants={shadowIn}>
-          <circle cx="0.6" cy="1.8" r="12.5" fill={`url(#cbs-${id})`} />
-          <circle cx="-13.6" cy="-10.6" r="8.8" fill={`url(#cbs-${id})`} />
-          <circle cx="6.4" cy="-16.8" r="6.2" fill={`url(#cbs-${id})`} />
-        </motion.g>
-        {leaves.map(([x, y, len, deg, ox, oy], i) => {
-          const a = (deg * Math.PI) / 180;
-          return (
-            <motion.g key={i} custom={i} variants={leafIn} style={{ originX: ox, originY: oy }}>
-              <path d={leaf(x, y, len, deg, 0.34)} fill={leafFill} stroke="#56704f" strokeWidth="0.3" />
-              <path d={`M${x} ${y}Q${r2(x + Math.cos(a + 0.06) * len * 0.5)} ${r2(y + Math.sin(a + 0.06) * len * 0.5)} ${r2(x + Math.cos(a) * len * 0.88)} ${r2(y + Math.sin(a) * len * 0.88)}`} fill="none" stroke="#e6eddb" strokeOpacity="0.6" strokeWidth="0.35" />
-            </motion.g>
-          );
-        })}
-        <motion.g custom={1} variants={bloomIn}>
-          <Blossom x={-14} y={-12} R={7.4} seed={2} id={id} blush />
-        </motion.g>
-        <motion.g custom={2} variants={bloomIn}>
-          <Blossom x={6} y={-18} R={5} seed={3} id={id} />
-        </motion.g>
-        <motion.g custom={0} variants={bloomIn}>
-          <Blossom x={0} y={0} R={11} seed={1} id={id} />
-        </motion.g>
-      </motion.svg>
+        <motion.span className="relative block h-full w-full" initial="hidden" whileInView="show" viewport={{ once: true, margin: "-30px" }}>
+          <svg className="absolute size-0">
+            <defs>
+              <linearGradient id={`cbg-${id}`} x1="0" x2="1" y1="0" y2="1">
+                <stop offset="0" stopColor="#ecd597" />
+                <stop offset="1" stopColor="#a87b34" />
+              </linearGradient>
+              <linearGradient id={`cbl-${id}`} x1="0" x2="1" y1="0" y2="1">
+                <stop offset="0" stopColor="#b9c9a6" />
+                <stop offset="1" stopColor="#5f775a" />
+              </linearGradient>
+              <radialGradient id={`cbs-${id}`}>
+                <stop offset="0.55" stopColor="#463719" stopOpacity="0.16" />
+                <stop offset="1" stopColor="#463719" stopOpacity="0" />
+              </radialGradient>
+            </defs>
+          </svg>
+          {/* soft shadow under the flowers, painted once instead of a live filter */}
+          <Sheet x={0} y={0} i={0} variants={shadowIn}>
+            <circle cx="0.6" cy="1.8" r="12.5" fill={`url(#cbs-${id})`} />
+            <circle cx="-13.6" cy="-10.6" r="8.8" fill={`url(#cbs-${id})`} />
+            <circle cx="6.4" cy="-16.8" r="6.2" fill={`url(#cbs-${id})`} />
+          </Sheet>
+          {leaves.map(([x, y, len, deg], i) => {
+            const a = (deg * Math.PI) / 180;
+            return (
+              <Sheet key={i} x={x} y={y} i={i} variants={leafIn}>
+                <path d={leaf(x, y, len, deg, 0.34)} fill={leafFill} stroke="#56704f" strokeWidth="0.3" />
+                <path d={`M${x} ${y}Q${r2(x + Math.cos(a + 0.06) * len * 0.5)} ${r2(y + Math.sin(a + 0.06) * len * 0.5)} ${r2(x + Math.cos(a) * len * 0.88)} ${r2(y + Math.sin(a) * len * 0.88)}`} fill="none" stroke="#e6eddb" strokeOpacity="0.6" strokeWidth="0.35" />
+              </Sheet>
+            );
+          })}
+          <Sheet x={-14} y={-12} i={1} variants={bloomIn}>
+            <Blossom x={-14} y={-12} R={7.4} seed={2} id={id} blush />
+          </Sheet>
+          <Sheet x={6} y={-18} i={2} variants={bloomIn}>
+            <Blossom x={6} y={-18} R={5} seed={3} id={id} />
+          </Sheet>
+          <Sheet x={0} y={0} i={0} variants={bloomIn}>
+            <Blossom x={0} y={0} R={11} seed={1} id={id} />
+          </Sheet>
+        </motion.span>
       </span>
     </span>
   );

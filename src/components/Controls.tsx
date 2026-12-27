@@ -13,7 +13,7 @@ export function LanguagePicker({ lang, onChange }: { lang: Lang; onChange: (l: L
         aria-label={ui[lang].language}
         aria-expanded={open}
         onClick={() => setOpen((o) => !o)}
-        className="flex items-center gap-1.5 rounded-full border border-line/80 bg-bg/80 px-3 py-1.5 text-[11px] font-medium uppercase tracking-[0.15em] text-ink shadow-sm backdrop-blur"
+        className="flex items-center gap-1.5 rounded-full border border-line/80 bg-bg/95 px-3 py-1.5 text-[11px] font-medium uppercase tracking-[0.15em] text-ink shadow-sm"
       >
         <svg viewBox="0 0 24 24" className="size-3.5" fill="none" stroke="currentColor" strokeWidth="1.4" aria-hidden>
           <circle cx="12" cy="12" r="9" />
